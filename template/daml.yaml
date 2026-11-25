@@ -1,0 +1,7 @@
+sdk-version: 3.4.11
+name: clear-signing-example-app
+version: 1.0.0
+source: daml
+dependencies: [daml-prim, daml-stdlib]
+data-dependencies:
+  - ../interface/.daml/dist/clear-signing-example-api-1.0.0.dar

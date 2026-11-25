@@ -1,0 +1,15 @@
+{
+  "canton_version": "3.4.11",
+  "template_id": {
+    "package_id": "181e35ce47e91b5088bdaafcbb5758da8f1a46941746cc42b16674d7b80598bd",
+    "module_name": "TransferApp",
+    "entity_name": "ExampleOffer"
+  },
+  "interface_id": {
+    "package_id": "9686249d6e9fdc32038467e1d1243f8f45288874bc95f6cba0317276c8ff4199",
+    "module_name": "TransferApi",
+    "entity_name": "ReviewableTransfer"
+  },
+  "choice_id": "PreviewTransfer",
+  "amount": "25.1250000000"
+}

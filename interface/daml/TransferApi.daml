@@ -1,0 +1,15 @@
+module TransferApi where
+
+data ReviewView = ReviewView { requester : Party }
+  deriving (Eq, Show)
+
+interface ReviewableTransfer where
+  viewtype ReviewView
+  getRequester : Party
+
+  nonconsuming choice PreviewTransfer : ()
+    with
+      recipient : Party
+      amount : Decimal
+    controller (getRequester this)
+    do pure ()

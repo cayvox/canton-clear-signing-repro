@@ -1,0 +1,13 @@
+module TransferApp where
+
+import TransferApi (ReviewableTransfer, ReviewView (..))
+
+template ExampleOffer
+  with
+    sender : Party
+  where
+    signatory sender
+
+    interface instance ReviewableTransfer for ExampleOffer where
+      view = ReviewView sender
+      getRequester = sender
