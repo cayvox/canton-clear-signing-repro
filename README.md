@@ -5,6 +5,7 @@ These small Canton fixtures support discussion and shared testing for the
 
 - [Cross-package interface identity](#cross-package-interface-identity)
 - [Mixed descriptor coverage in one prepared transaction](mixed-operations/)
+- [Contract reference resolved from prepared input metadata](contract-reference/)
 
 ## Cross-package interface identity
 

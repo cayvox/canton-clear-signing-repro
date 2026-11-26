@@ -4,3 +4,5 @@ __pycache__/
 /.venv/
 /observed-mixed.json
 /prepared-mixed.pb
+/observed-reference.json
+/prepared-reference.pb

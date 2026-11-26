@@ -35,7 +35,7 @@ and Python 3.9 or newer:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r mixed-operations/requirements.txt
+.venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python reproduce_mixed.py --prepared-out prepared-mixed.pb > observed-mixed.json
 diff -u mixed-operations/observed.json observed-mixed.json
 ```

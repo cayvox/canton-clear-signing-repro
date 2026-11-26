@@ -1,0 +1,22 @@
+{
+  "canton_version": "3.4.11",
+  "exercise": {
+    "choice_id": "CheckReference",
+    "contract_id_argument": "reference",
+    "referenced_contract_is_exercise_target": false
+  },
+  "referenced_contract": {
+    "matching_tree_nodes": [
+      "fetch"
+    ],
+    "input_contract_metadata_matches": 1,
+    "template_id": {
+      "package_id": "34158c7b4461f79aded72c20df9db6b45c79349fc02fb92a472a39f040fddd33",
+      "module_name": "ContractReference",
+      "entity_name": "ReviewContext"
+    },
+    "create_arguments": {
+      "purpose": "demo-settlement"
+    }
+  }
+}

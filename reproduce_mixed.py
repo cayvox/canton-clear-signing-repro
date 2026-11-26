@@ -3,42 +3,20 @@
 
 import argparse
 import json
-import subprocess
 import tempfile
 from pathlib import Path
 
-from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
-
+from prepared_transaction import decode_prepared, record_fields
 from reproduce import (
-    PROTOCOL,
     SDK_VERSION,
     allocate,
     build_package,
-    extract_protos,
     local_canton,
     package_id,
     prepare_exercise,
     sdk_jar,
     seed_contract,
 )
-
-
-def decode(prepared, workspace, jar):
-    proto = extract_protos(workspace, jar)
-    descriptor_file = workspace / "prepared-transaction.pb"
-    subprocess.run([
-        "protoc", "-I", str(proto), "--include_imports",
-        f"--descriptor_set_out={descriptor_file}", str(proto / PROTOCOL),
-    ], check=True)
-    pool = descriptor_pool.DescriptorPool()
-    for file_descriptor in descriptor_pb2.FileDescriptorSet.FromString(
-        descriptor_file.read_bytes()
-    ).file:
-        pool.Add(file_descriptor)
-    descriptor = pool.FindMessageTypeByName(
-        "com.daml.ledger.api.v2.interactive.PreparedTransaction"
-    )
-    return message_factory.GetMessageClass(descriptor).FromString(prepared)
 
 
 def node_operation(node, kind, package, entity):
@@ -51,19 +29,6 @@ def node_operation(node, kind, package, entity):
     ):
         raise ValueError(f"Unexpected template identity at node {node.node_id}")
     return operation
-
-
-def record_fields(value, fields):
-    if value.WhichOneof("sum") != "record":
-        raise ValueError("Expected a prepared Daml record")
-    values = {field.label: field.value for field in value.record.fields}
-    result = {}
-    for label, value_type in fields.items():
-        field = values.get(label)
-        if field is None or field.WhichOneof("sum") != value_type:
-            raise ValueError(f"Expected a {value_type} field named {label}")
-        result[label] = getattr(field, value_type)
-    return result
 
 
 def observed_node(node, kind, operation, fields):
@@ -135,7 +100,7 @@ def run(workspace, jar):
             "choice": "PrepareBatch",
             "choiceArgument": {"batchReference": "batch-review"},
         })
-    return collect_evidence(decode(prepared, workspace, jar), package), prepared
+    return collect_evidence(decode_prepared(prepared, workspace, jar), package), prepared
 
 
 if __name__ == "__main__":

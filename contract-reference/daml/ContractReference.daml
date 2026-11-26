@@ -1,0 +1,22 @@
+module ContractReference where
+
+template ReferenceReview
+  with
+    owner : Party
+  where
+    signatory owner
+
+    nonconsuming choice CheckReference : ()
+      with
+        reference : ContractId ReviewContext
+      controller owner
+      do
+        context <- fetch reference
+        assert (context.owner == owner)
+
+template ReviewContext
+  with
+    owner : Party
+    purpose : Text
+  where
+    signatory owner
