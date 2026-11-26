@@ -1,0 +1,36 @@
+module MixedOperations where
+
+template ReviewBatch
+  with
+    owner : Party
+  where
+    signatory owner
+
+    nonconsuming choice PrepareBatch : ()
+      with
+        batchReference : Text
+      controller owner
+      do
+        _ <- create DemoReservation with
+          owner
+          asset = "DEMO"
+          amount = 25.125
+        _ <- create ReviewRecord with
+          owner
+          reference = batchReference
+        pure ()
+
+template DemoReservation
+  with
+    owner : Party
+    asset : Text
+    amount : Decimal
+  where
+    signatory owner
+
+template ReviewRecord
+  with
+    owner : Party
+    reference : Text
+  where
+    signatory owner

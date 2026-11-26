@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -59,47 +60,60 @@ def request(port, path, payload=None):
         raise RuntimeError(f"{path}: HTTP {error.code}: {detail}") from error
 
 
-def prepare(port, template, interface):
-    def allocate(label):
-        return request(port, "/v2/parties", {"partyIdHint": label})["partyDetails"]["party"]
+def allocate(port, label):
+    return request(port, "/v2/parties", {"partyIdHint": label})["partyDetails"]["party"]
 
-    sender, recipient = allocate("fixture-sender"), allocate("fixture-recipient")
-    create = request(port, "/v2/commands/submit-and-wait-for-transaction", {
+
+def seed_contract(port, party, template_id, fields):
+    transaction = request(port, "/v2/commands/submit-and-wait-for-transaction", {
         "commands": {
             "userId": "clear-signing-fixture",
             "commandId": uuid.uuid4().hex,
-            "actAs": [sender],
+            "actAs": [party],
             "commands": [{"CreateCommand": {
-                "templateId": template + ":TransferApp:ExampleOffer",
-                "createArguments": {"sender": sender},
+                "templateId": template_id,
+                "createArguments": fields,
             }}],
         },
         "transactionFormat": {
-            "eventFormat": {"filtersByParty": {sender: {"cumulative": []}}, "verbose": True},
+            "eventFormat": {"filtersByParty": {party: {"cumulative": []}}, "verbose": True},
             "transactionShape": "TRANSACTION_SHAPE_ACS_DELTA",
         },
     })["transaction"]
-    contract = next(event["CreatedEvent"]["contractId"] for event in create["events"]
+    contract = next(event["CreatedEvent"]["contractId"] for event in transaction["events"]
                     if "CreatedEvent" in event)
+    return contract, transaction["synchronizerId"]
+
+
+def prepare_exercise(port, party, synchronizer, exercise_command):
     result = request(port, "/v2/interactive-submission/prepare", {
         "userId": "clear-signing-fixture",
         "commandId": uuid.uuid4().hex,
-        "actAs": [sender],
-        "synchronizerId": create["synchronizerId"],
+        "actAs": [party],
+        "synchronizerId": synchronizer,
         "packageIdSelectionPreference": [],
         "prefetchContractKeys": [],
         "verboseHashing": False,
-        "commands": [{"ExerciseCommand": {
-            "templateId": interface + ":TransferApi:ReviewableTransfer",
-            "contractId": contract,
-            "choice": "PreviewTransfer",
-            "choiceArgument": {"recipient": recipient, "amount": "25.125"},
-        }}],
+        "commands": [{"ExerciseCommand": exercise_command}],
     })
     return base64.b64decode(result["preparedTransaction"], validate=True)
 
 
-def decode(prepared, workspace, jar):
+def prepare(port, template, interface):
+    sender = allocate(port, "fixture-sender")
+    recipient = allocate(port, "fixture-recipient")
+    contract, synchronizer = seed_contract(
+        port, sender, template + ":TransferApp:ExampleOffer", {"sender": sender},
+    )
+    return prepare_exercise(port, sender, synchronizer, {
+        "templateId": interface + ":TransferApi:ReviewableTransfer",
+        "contractId": contract,
+        "choice": "PreviewTransfer",
+        "choiceArgument": {"recipient": recipient, "amount": "25.125"},
+    })
+
+
+def extract_protos(workspace, jar):
     proto = workspace / "proto"
     with ZipFile(jar) as archive:
         for name in archive.namelist():
@@ -109,6 +123,11 @@ def decode(prepared, workspace, jar):
                     raise ValueError("Unexpected proto file path in SDK archive")
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(archive.read(name))
+    return proto
+
+
+def decode(prepared, workspace, jar):
+    proto = extract_protos(workspace, jar)
     result = subprocess.run([
         "protoc", "-I", str(proto),
         "--decode=com.daml.ledger.api.v2.interactive.PreparedTransaction", str(proto / PROTOCOL),
@@ -145,17 +164,17 @@ def collect_evidence(text, template, interface):
     return observed
 
 
-def run(workspace, jar):
-    for name in ("interface", "template"):
-        destination = workspace / name
-        destination.mkdir()
-        shutil.copyfile(ROOT / name / "daml.yaml", destination / "daml.yaml")
-        shutil.copytree(ROOT / name / "daml", destination / "daml")
-        subprocess.run(["daml", "build"], cwd=destination, stdout=sys.stderr, check=True)
-    interface_dar = workspace / "interface/.daml/dist/clear-signing-example-api-1.0.0.dar"
-    template_dar = workspace / "template/.daml/dist/clear-signing-example-app-1.0.0.dar"
-    template, interface = package_id(template_dar), package_id(interface_dar)
+def build_package(workspace, name, archive_name):
+    destination = workspace / name
+    destination.mkdir()
+    shutil.copyfile(ROOT / name / "daml.yaml", destination / "daml.yaml")
+    shutil.copytree(ROOT / name / "daml", destination / "daml")
+    subprocess.run(["daml", "build"], cwd=destination, stdout=sys.stderr, check=True)
+    return destination / ".daml" / "dist" / archive_name
 
+
+@contextmanager
+def local_canton(workspace, project, dar):
     flags = ("port", "json-api-port", "admin-api-port", "sequencer-public-port",
              "sequencer-admin-port", "mediator-admin-port")
     ports = unused_ports(len(flags))
@@ -166,9 +185,9 @@ def run(workspace, jar):
     for flag, port in zip(flags, ports):
         command.extend([f"--{flag}", port])
     command.extend(["--port-file", str(ready), "--json-api-port-file", str(json_port),
-                    "--dar", str(template_dar)])
+                    "--dar", str(dar)])
     with log.open("w") as output:
-        sandbox = subprocess.Popen(command, cwd=workspace / "template",
+        sandbox = subprocess.Popen(command, cwd=workspace / project,
                                    stdin=subprocess.PIPE, stdout=output, stderr=output)
     try:
         deadline = time.monotonic() + 90
@@ -179,8 +198,7 @@ def run(workspace, jar):
         port = int(json_port.read_text().strip())
         if port != int(ports[1]) or request(port, "/v2/version")["version"] != SDK_VERSION:
             raise RuntimeError("Sandbox port or version did not match the fixture")
-        prepared = prepare(port, template, interface)
-        return collect_evidence(decode(prepared, workspace, jar), template, interface)
+        yield port
     finally:
         sandbox.stdin.close()
         try:
@@ -190,12 +208,26 @@ def run(workspace, jar):
             sandbox.wait(timeout=5)
 
 
-if __name__ == "__main__":
+def run(workspace, jar):
+    interface_dar = build_package(workspace, "interface", "clear-signing-example-api-1.0.0.dar")
+    template_dar = build_package(workspace, "template", "clear-signing-example-app-1.0.0.dar")
+    template, interface = package_id(template_dar), package_id(interface_dar)
+    with local_canton(workspace, "template", template_dar) as port:
+        prepared = prepare(port, template, interface)
+    return collect_evidence(decode(prepared, workspace, jar), template, interface)
+
+
+def sdk_jar():
     for binary in ("daml", "protoc"):
         if shutil.which(binary) is None:
             sys.exit(f"Required executable is missing: {binary}")
     jar = Path.home() / f".daml/sdk/{SDK_VERSION}/canton/canton.jar"
     if not jar.is_file():
         sys.exit(f"Install Daml SDK {SDK_VERSION} in the standard Daml SDK directory.")
+    return jar
+
+
+if __name__ == "__main__":
+    jar = sdk_jar()
     with tempfile.TemporaryDirectory(prefix="canton-clear-signing-") as directory:
         print(json.dumps(run(Path(directory), jar), indent=2))

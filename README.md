@@ -1,4 +1,12 @@
-# Canton Clear Signing: cross-package interface reproduction
+# Canton Clear Signing examples
+
+These small Canton fixtures support discussion and shared testing for the
+[Clear Signing draft](https://github.com/canton-foundation/cips/pull/299).
+
+- [Cross-package interface identity](#cross-package-interface-identity)
+- [Mixed descriptor coverage in one prepared transaction](mixed-operations/)
+
+## Cross-package interface identity
 
 This standalone reproduction accompanies the interface-qualification question in
 [Clear Signing draft PR #299](https://github.com/canton-foundation/cips/pull/299).

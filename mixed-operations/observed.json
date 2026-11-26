@@ -1,0 +1,51 @@
+{
+  "canton_version": "3.4.11",
+  "roots": [
+    "0"
+  ],
+  "nodes": [
+    {
+      "node_id": "0",
+      "kind": "exercise",
+      "template_id": {
+        "package_id": "67d696fe9856c7a93ae4425584fc71663cb48bd450d3ab55acf5e56d8c560f8d",
+        "module_name": "MixedOperations",
+        "entity_name": "ReviewBatch"
+      },
+      "fields": {
+        "batchReference": "batch-review"
+      },
+      "choice_id": "PrepareBatch",
+      "consuming": false,
+      "children": [
+        "1",
+        "2"
+      ]
+    },
+    {
+      "node_id": "1",
+      "kind": "create",
+      "template_id": {
+        "package_id": "67d696fe9856c7a93ae4425584fc71663cb48bd450d3ab55acf5e56d8c560f8d",
+        "module_name": "MixedOperations",
+        "entity_name": "DemoReservation"
+      },
+      "fields": {
+        "asset": "DEMO",
+        "amount": "25.1250000000"
+      }
+    },
+    {
+      "node_id": "2",
+      "kind": "create",
+      "template_id": {
+        "package_id": "67d696fe9856c7a93ae4425584fc71663cb48bd450d3ab55acf5e56d8c560f8d",
+        "module_name": "MixedOperations",
+        "entity_name": "ReviewRecord"
+      },
+      "fields": {
+        "reference": "batch-review"
+      }
+    }
+  ]
+}

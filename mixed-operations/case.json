@@ -1,0 +1,43 @@
+{
+  "transaction": "observed.json",
+  "descriptor_setup": [
+    {
+      "node_id": "0",
+      "operation": "exercise",
+      "choice": "PrepareBatch",
+      "intent": "Prepare demo batch",
+      "fields": []
+    },
+    {
+      "node_id": "1",
+      "operation": "create",
+      "intent": "Record a demo reservation",
+      "fields": [
+        { "path": "asset", "format": "string" },
+        { "path": "amount", "format": "number" }
+      ]
+    }
+  ],
+  "expected_operations": [
+    {
+      "node_id": "0",
+      "status": "interpreted",
+      "intent": "Prepare demo batch"
+    },
+    {
+      "node_id": "1",
+      "status": "interpreted",
+      "intent": "Record a demo reservation",
+      "fields": {
+        "asset": "DEMO",
+        "amount": "25.1250000000"
+      }
+    },
+    {
+      "node_id": "2",
+      "status": "uninterpreted",
+      "reason": "no_matching_descriptor",
+      "visible": true
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+sdk-version: 3.4.11
+name: clear-signing-mixed-operations
+version: 1.0.0
+source: daml
+dependencies: [daml-prim, daml-stdlib]
